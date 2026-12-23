@@ -1,0 +1,138 @@
+<Window x:Class="ChronoTap.App.Views.SettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="系统设置与全局热键"
+        Width="540"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{StaticResource CanvasBgBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="700">
+        <Border Style="{StaticResource CardBorder}" Margin="14" Padding="18">
+            <StackPanel>
+                <!-- Global Hotkeys -->
+                <TextBlock Text="全局热键设置（点击输入框后直接按下组合键）" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                <Border Background="#F8FAFC" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="开始 / 停止录制：" VerticalAlignment="Center" />
+                            <TextBox x:Name="RecordHotkeyBox" Grid.Column="1" IsReadOnly="True" PreviewKeyDown="OnHotkeyCapture" Tag="Record" />
+                        </Grid>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="开始 / 暂停重放：" VerticalAlignment="Center" />
+                            <TextBox x:Name="ReplayHotkeyBox" Grid.Column="1" IsReadOnly="True" PreviewKeyDown="OnHotkeyCapture" Tag="Replay" />
+                        </Grid>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="全局紧急停止：" VerticalAlignment="Center" />
+                            <TextBox x:Name="StopHotkeyBox" Grid.Column="1" IsReadOnly="True" PreviewKeyDown="OnHotkeyCapture" Tag="Stop" />
+                        </Grid>
+                        <WrapPanel Margin="0,4,0,0">
+                            <CheckBox x:Name="AllowF12Check" Content="运行期间允许按 F12 急停 (底层钩子)" Margin="0,0,16,4" />
+                            <CheckBox x:Name="AllowEscCheck" Content="运行期间允许按 Esc 急停" Margin="0,0,0,4" />
+                        </WrapPanel>
+                        <TextBlock Text="提示：Windows 系统将裸 F12 保留给调试器，建议全局急停热键保留为 F8 或带修饰键，并开启运行期 F12 底层急停。"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   FontSize="11.5"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Recording Options -->
+                <TextBlock Text="录制采样与界面行为" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                <Border Background="#F8FAFC" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="移动采样间隔 (ms)" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                <TextBox x:Name="SampleIntervalBox" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="最小移动距离 (px)" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                <TextBox x:Name="MinDistanceBox" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="录制前倒计时 (秒)" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                <TextBox x:Name="CountdownSecBox" />
+                            </StackPanel>
+                        </Grid>
+                        <WrapPanel>
+                            <CheckBox x:Name="MinimizeOnRecordCheck" Content="开始录制时自动最小化主窗口" Margin="0,4,16,4" />
+                            <CheckBox x:Name="ShowHudCheck" Content="录制/重放期间显示置顶迷你悬浮条" Margin="0,4,0,4" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Tray & Conflict Policy -->
+                <TextBlock Text="系统托盘与定时冲突仲裁" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                <Border Background="#F8FAFC" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+                    <StackPanel>
+                        <WrapPanel Margin="0,0,0,8">
+                            <CheckBox x:Name="MinimizeToTrayCheck" Content="关闭窗口时最小化到系统托盘后台运行" Margin="0,0,16,4" />
+                            <CheckBox x:Name="TrayNotifyCheck" Content="显示托盘气泡执行通知" Margin="0,0,0,4" />
+                        </WrapPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="重放期间又触发定时任务时：" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                <ComboBox x:Name="ConflictPolicyCombo">
+                                    <ComboBoxItem Content="排队顺延执行 (Queue · 推荐)" Tag="Queue" />
+                                    <ComboBoxItem Content="跳过本次定时任务 (Skip)" Tag="Skip" />
+                                    <ComboBoxItem Content="中断当前并立即接管 (Preempt)" Tag="Preempt" />
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="最大排队深度" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                <TextBox x:Name="MaxQueueBox" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Environment & Storage -->
+                <TextBlock Text="数据目录与系统权限" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                <Border Background="#F8FAFC" CornerRadius="6" Padding="12" Margin="0,0,0,14">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="打开数据目录" Style="{StaticResource FlatButton}" Padding="10,4" Click="OnOpenDataDirClick" />
+                            <TextBlock x:Name="DataDirLabel" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                        </DockPanel>
+                        <DockPanel>
+                            <Button x:Name="ElevateButton" DockPanel.Dock="Right" Content="以管理员身份重启" Style="{StaticResource FlatButton}" Padding="10,4" Click="OnElevateClick" />
+                            <TextBlock x:Name="PrivilegeLabel" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="恢复默认热键" Style="{StaticResource FlatButton}" Margin="0,0,8,0" Click="OnResetHotkeysClick" />
+                    <Button Content="取消" Style="{StaticResource FlatButton}" Width="78" Margin="0,0,8,0" IsCancel="True" />
+                    <Button Content="保存设置" Style="{StaticResource PrimaryButton}" Width="92" IsDefault="True" Click="OnSaveClick" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </ScrollViewer>
+</Window>

@@ -1,0 +1,155 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '发布版本号标签（例如 v1.0.0 或 v1.1.0-beta.1）'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Verify & Publish Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release metadata
+        id: meta
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $tag = if ($env:EVENT_NAME -eq "workflow_dispatch") {
+            $env:INPUT_VERSION.Trim()
+          } else {
+            $env:REF_NAME.Trim()
+          }
+
+          if (-not $tag.StartsWith("v")) {
+            $tag = "v$tag"
+          }
+
+          $semver = $tag.Substring(1)
+          if ($semver -notmatch '^\d+\.\d+\.\d+([-\+].+)?$') {
+            Write-Error "无效的版本号格式: $tag (期望格式如 v1.0.0 或 v1.0.0-beta.1)"
+            exit 1
+          }
+
+          $numericPart = ($semver -split '[-\+]')[0]
+          $fileVersion = "$numericPart.0"
+          $isPrerelease = if ($semver.Contains('-')) { 'true' } else { 'false' }
+
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "semver=$semver" >> $env:GITHUB_OUTPUT
+          "file_version=$fileVersion" >> $env:GITHUB_OUTPUT
+          "is_prerelease=$isPrerelease" >> $env:GITHUB_OUTPUT
+
+          Write-Host "Resolved Tag=$tag SemVer=$semver FileVersion=$fileVersion Prerelease=$isPrerelease"
+
+      - name: Setup .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Restore, Build & Test
+        shell: pwsh
+        env:
+          RELEASE_SEMVER: ${{ steps.meta.outputs.semver }}
+          RELEASE_FILE_VERSION: ${{ steps.meta.outputs.file_version }}
+        run: |
+          dotnet restore ChronoTap.sln
+          dotnet build ChronoTap.sln -c Release --no-restore -warnaserror `
+            "-p:Version=$env:RELEASE_SEMVER" `
+            "-p:AssemblyVersion=$env:RELEASE_FILE_VERSION" `
+            "-p:FileVersion=$env:RELEASE_FILE_VERSION"
+          dotnet test ChronoTap.sln -c Release --no-build --verbosity minimal
+
+      - name: Publish standalone & framework-dependent packages
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_SEMVER: ${{ steps.meta.outputs.semver }}
+          RELEASE_FILE_VERSION: ${{ steps.meta.outputs.file_version }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          $semver = $env:RELEASE_SEMVER
+          $fileVer = $env:RELEASE_FILE_VERSION
+
+          New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
+
+          # 1. Self-contained single-file portable package (zero dependency)
+          $standaloneDir = "publish/standalone"
+          dotnet publish src/ChronoTap.App/ChronoTap.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:DebugType=None `
+            -p:DebugSymbols=false `
+            "-p:Version=$semver" `
+            "-p:AssemblyVersion=$fileVer" `
+            "-p:FileVersion=$fileVer" `
+            "-p:InformationalVersion=$semver" `
+            -o $standaloneDir
+          Copy-Item README.md -Destination $standaloneDir
+          Compress-Archive -Path "$standaloneDir\*" -DestinationPath "release-assets/ChronoTap-$tag-win-x64-standalone.zip" -Force
+
+          # 2. Framework-dependent lightweight single-file package (.NET 9 Desktop Runtime required)
+          $fddDir = "publish/framework-dependent"
+          dotnet publish src/ChronoTap.App/ChronoTap.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained false `
+            -p:PublishSingleFile=true `
+            -p:DebugType=None `
+            -p:DebugSymbols=false `
+            "-p:Version=$semver" `
+            "-p:AssemblyVersion=$fileVer" `
+            "-p:FileVersion=$fileVer" `
+            "-p:InformationalVersion=$semver" `
+            -o $fddDir
+          Copy-Item README.md -Destination $fddDir
+          Compress-Archive -Path "$fddDir\*" -DestinationPath "release-assets/ChronoTap-$tag-win-x64-framework-dependent.zip" -Force
+
+          # 3. Generate SHA256SUMS.txt
+          $checksumLines = Get-ChildItem "release-assets/*.zip" | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          }
+          $checksumFile = Join-Path (Resolve-Path "release-assets").Path "SHA256SUMS.txt"
+          [System.IO.File]::WriteAllLines($checksumFile, $checksumLines)
+          Get-Content $checksumFile
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ChronoTap ${{ steps.meta.outputs.tag }}
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          generate_release_notes: true
+          body: |
+            ## 下载说明
+
+            - **`ChronoTap-${{ steps.meta.outputs.tag }}-win-x64-standalone.zip`**（推荐）：零依赖自包含单文件绿色版，解压即用，无需预装 .NET 运行时。
+            - **`ChronoTap-${{ steps.meta.outputs.tag }}-win-x64-framework-dependent.zip`**：超轻量单文件版（约 450 KB），需本机已安装 `.NET 9 Desktop Runtime`。
+            - **`SHA256SUMS.txt`**：各压缩包的 SHA-256 校验值。
+
+            ---
+          files: |
+            release-assets/ChronoTap-${{ steps.meta.outputs.tag }}-win-x64-standalone.zip
+            release-assets/ChronoTap-${{ steps.meta.outputs.tag }}-win-x64-framework-dependent.zip
+            release-assets/SHA256SUMS.txt

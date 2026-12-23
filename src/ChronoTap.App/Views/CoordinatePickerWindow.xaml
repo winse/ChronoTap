@@ -1,0 +1,37 @@
+<Window x:Class="ChronoTap.App.Views.CoordinatePickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="#1E0F172A"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        Cursor="Cross"
+        KeyDown="OnKeyDown"
+        MouseMove="OnMouseMove"
+        MouseLeftButtonDown="OnMouseLeftDown"
+        MouseRightButtonDown="OnCancelClick">
+    <Canvas x:Name="OverlayCanvas">
+        <Line x:Name="HorizontalLine" Stroke="#38BDF8" StrokeThickness="1" StrokeDashArray="4 2" />
+        <Line x:Name="VerticalLine" Stroke="#38BDF8" StrokeThickness="1" StrokeDashArray="4 2" />
+        <Border x:Name="CoordinateBadge"
+                Background="#E60F172A"
+                BorderBrush="#38BDF8"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,6">
+            <StackPanel>
+                <TextBlock x:Name="CoordText"
+                           Text="物理坐标: 0, 0"
+                           Foreground="#F8FAFC"
+                           FontWeight="Bold"
+                           FontSize="13" />
+                <TextBlock Text="单击左键或按空格确认 · 右键/Esc 取消"
+                           Foreground="#CBD5E1"
+                           FontSize="11"
+                           Margin="0,2,0,0" />
+            </StackPanel>
+        </Border>
+    </Canvas>
+</Window>
